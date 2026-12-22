@@ -85,3 +85,72 @@ def test_rahmen_vdma_achtet_robots(tmp_path):
         rahmen.lade_vdma(str(tmp_path / "r.csv"),
                          transport=_transport([], robots="User-agent: *\nDisallow: /de/mitglieder\n"),
                          schlafen=lambda s: None)
+
+
+SW_SEITE = """<html><body>
+<form method="post" name="companySearch" id="ajaxCompanySearch"
+      action="/de/mitgliederverzeichnis?tx_swissmemmembers_companylist%5Baction%5D=ajax&amp;type=654&amp;cHash=abc">
+  <input type="hidden" name="tx_swissmemmembers_companylist[__trustedProperties]" value="tok">
+  <input type="hidden" name="tx_swissmemmembers_companylist[pid-list]" value="462,5405">
+  <input type="text" name="tx_swissmemmembers_companylist[search-word]" value="">
+  <select name="tx_swissmemmembers_companylist[canton]"><option value=""></option><option value="all">alle</option>
+    <option value="ZH">ZH</option><option value="FL">FL</option></select>
+  <select name="tx_swissmemmembers_companylist[letter]"><option value=""></option><option value="all">alle</option>
+    <option value="A">A</option><option value="B">B</option></select>
+</form></body></html>"""
+
+
+def _karte(name, url, plz, ort, ext=""):
+    return (f'<div class="members-result col-6"><div class="members-result-card" data-name="{name}" '
+            f'data-name-extension="{ext}" data-address="Weg 1" data-city="{ort}" data-zip="{plz}" '
+            f'data-phone="+41 44 000 00 00" data-url="{url}"><h3>{name}</h3></div></div>')
+
+
+def _sw_transport(anfragen, grenze_im_kanton=False):
+    b_zh = [_karte(f"B{i} AG", f"https://b{i}.ch", "8000", "Zürich") for i in range(150)]
+    b_fl = [_karte(f"B{i} Anstalt", f"https://b{i}.li", "9490", "Vaduz") for i in range(150, 210)]
+
+    def antwort(req: httpx.Request) -> httpx.Response:
+        anfragen.append(req)
+        assert req.headers["User-Agent"] == konfig.USER_AGENT and req.headers["From"] == konfig.KONTAKT
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /\nDisallow: /typo3/\n")
+        if req.method == "GET":
+            return httpx.Response(200, text=SW_SEITE)
+        assert req.url.path == "/de/mitgliederverzeichnis" and req.url.params["cHash"] == "abc"
+        form = {k: v[0] for k, v in parse_qs(req.content.decode(), keep_blank_values=True).items()}
+        assert form["tx_swissmemmembers_companylist[__trustedProperties]"] == "tok"
+        b, k = form["tx_swissmemmembers_companylist[letter]"], form["tx_swissmemmembers_companylist[canton]"]
+        if b == "A":
+            karten = [_karte("Alpha", "https://www.alpha.ch", "8005", "Zürich", "AG"),
+                      _karte("Anon", "", "3000", "Bern")]
+        elif k == "":
+            karten = (b_zh + b_fl)[:200]                        # Grenze des Verzeichnisses
+        elif k == "ZH":
+            karten = b_zh + (b_fl if grenze_im_kanton else [])
+        else:
+            karten = b_fl
+        return httpx.Response(200, text="\n".join(karten))
+
+    return httpx.MockTransport(antwort)
+
+
+def test_rahmen_swissmem_teilt_gekappte_buchstaben_nach_kanton(tmp_path):
+    anfragen = []
+    ziel = tmp_path / "rahmen_swissmem.csv"
+    prot = rahmen.lade_swissmem(str(ziel), transport=_sw_transport(anfragen), schlafen=lambda s: None)
+    assert prot["nach_kanton_aufgeteilt"] == ["B"]
+    assert prot["eintraege_geschrieben"] == 212 and prot["ohne_website"] == 1
+    assert prot["laender"] == {"CH": 152, "LI": 60}
+    assert prot["anfragen"] == 4                                  # A, B, B+ZH, B+FL
+    text = ziel.read_text(encoding="utf-8")
+    assert "+41" not in text and "Weg 1" not in text
+    assert "Alpha AG,https://www.alpha.ch,8005,Zürich,CH" in text
+    prot_z = ziehung.ziehe([str(ziel)], 1, str(tmp_path / "z"))
+    assert prot_z["domains"] == 151                               # CH mit Website; LI liegt ausserhalb
+
+
+def test_rahmen_swissmem_bricht_ab_wenn_kanton_die_grenze_erreicht(tmp_path):
+    with pytest.raises(rahmen.Fehler):
+        rahmen.lade_swissmem(str(tmp_path / "r.csv"), transport=_sw_transport([], grenze_im_kanton=True),
+                             schlafen=lambda s: None)
