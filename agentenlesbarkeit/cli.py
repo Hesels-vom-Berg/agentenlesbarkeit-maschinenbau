@@ -1,5 +1,6 @@
 """Kommandozeile: python -m agentenlesbarkeit <befehl> ...
 
+  rahmen-vdma   öffentliches VDMA-Mitgliederverzeichnis als Rahmen-CSV laden (intern)
   ziehung       Verzeichnisse vereinigen, ordnen, Ziehungsprotokoll mit Hash schreiben
   sichtung      Stand der Sichtung, Schichtanteile, Stichprobenliste
   zugang        robots.txt und Startseite abrufen (Vollerhebung oder Stichprobe)
@@ -18,7 +19,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import konfig, merkmale_a, signatur, ziehung, zugang
+from . import konfig, merkmale_a, rahmen, signatur, ziehung, zugang
 from .abruf import Abrufer, Renderer
 from .drossel import Drossel
 from .speicher import Speicher
@@ -77,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--version", action="version", version=f"Fassung {konfig.FASSUNG}")
     u = p.add_subparsers(dest="befehl", required=True)
 
+    r = u.add_parser("rahmen-vdma", help="VDMA-Mitgliederverzeichnis als Rahmen-CSV laden")
+    r.add_argument("--aus", default="intern/rahmen_vdma.csv", help="CSV (intern, nicht veröffentlichen)")
+
     z = u.add_parser("ziehung", help="Verzeichnisse vereinigen und ordnen")
     z.add_argument("--rahmen", nargs="+", required=True, help="CSV-Dateien der Verzeichnisse")
     z.add_argument("--startwert", type=int, required=True, help="veröffentlichter Startwert")
@@ -111,7 +115,15 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
 
-    if args.befehl == "ziehung":
+    if args.befehl == "rahmen-vdma":
+        print("Lade das VDMA-Verzeichnis, eine Anfrage je "
+              f"{konfig.ABSTAND_S:.0f} s (rund eine halbe Stunde) ...", file=sys.stderr)
+        prot = rahmen.lade_vdma(args.aus)
+        print(json.dumps(prot, ensure_ascii=False, indent=2))
+        if not prot["vollstaendig"]:
+            print("Achtung: Zahl der Einträge weicht vom Verzeichnis ab", file=sys.stderr)
+            return 1
+    elif args.befehl == "ziehung":
         prot = ziehung.ziehe(args.rahmen, args.startwert, args.aus)
         print(json.dumps(prot, ensure_ascii=False, indent=2))
     elif args.befehl == "sichtung":
