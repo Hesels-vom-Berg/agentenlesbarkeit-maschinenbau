@@ -1,6 +1,7 @@
 """Kommandozeile: python -m agentenlesbarkeit <befehl> ...
 
   rahmen-vdma   öffentliches VDMA-Mitgliederverzeichnis als Rahmen-CSV laden (intern)
+  rahmen-swissmem  öffentliches Swissmem-Mitgliederverzeichnis als Rahmen-CSV laden (intern)
   ziehung       Verzeichnisse vereinigen, ordnen, Ziehungsprotokoll mit Hash schreiben
   sichtung      Stand der Sichtung, Schichtanteile, Stichprobenliste
   zugang        robots.txt und Startseite abrufen (Vollerhebung oder Stichprobe)
@@ -80,6 +81,8 @@ def main(argv: list[str] | None = None) -> int:
 
     r = u.add_parser("rahmen-vdma", help="VDMA-Mitgliederverzeichnis als Rahmen-CSV laden")
     r.add_argument("--aus", default="intern/rahmen_vdma.csv", help="CSV (intern, nicht veröffentlichen)")
+    rs = u.add_parser("rahmen-swissmem", help="Swissmem-Mitgliederverzeichnis als Rahmen-CSV laden")
+    rs.add_argument("--aus", default="intern/rahmen_swissmem.csv", help="CSV (intern, nicht veröffentlichen)")
 
     z = u.add_parser("ziehung", help="Verzeichnisse vereinigen und ordnen")
     z.add_argument("--rahmen", nargs="+", required=True, help="CSV-Dateien der Verzeichnisse")
@@ -123,6 +126,10 @@ def main(argv: list[str] | None = None) -> int:
         if not prot["vollstaendig"]:
             print("Achtung: Zahl der Einträge weicht vom Verzeichnis ab", file=sys.stderr)
             return 1
+    elif args.befehl == "rahmen-swissmem":
+        print("Lade das Swissmem-Verzeichnis je Anfangsbuchstabe, eine Anfrage je "
+              f"{konfig.ABSTAND_S:.0f} s (rund fünf Minuten) ...", file=sys.stderr)
+        print(json.dumps(rahmen.lade_swissmem(args.aus), ensure_ascii=False, indent=2))
     elif args.befehl == "ziehung":
         prot = ziehung.ziehe(args.rahmen, args.startwert, args.aus)
         print(json.dumps(prot, ensure_ascii=False, indent=2))

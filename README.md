@@ -35,6 +35,9 @@ Alle Ausgaben gehören nach `intern/`. Das Verzeichnis ist von Git ausgeschlosse
 #    eine Anfrage je 5 s, rund eine halbe Stunde. Nur Firma, Website, PLZ, Ort, Land.
 python -m agentenlesbarkeit rahmen-vdma --aus intern/rahmen_vdma.csv
 #    -> rahmen_vdma.csv (intern) und rahmen_vdma.csv.protokoll.json (Stand, Zähler, SHA-256)
+#    Swissmem (swissmem.ch, Mitgliederverzeichnis): je Anfangsbuchstabe, bei mehr als 200
+#    Treffern nach Kanton aufgeteilt, rund fünf Minuten. Liechtenstein (PLZ 9485-9498) = LI.
+python -m agentenlesbarkeit rahmen-swissmem --aus intern/rahmen_swissmem.csv
 
 # 1. Ziehung: Verzeichnisse vereinigen, deduplizieren, auf DE/CH beschränken, ordnen
 python -m agentenlesbarkeit ziehung --rahmen intern/rahmen_vdma.csv intern/rahmen_swissmem.csv \
@@ -90,7 +93,7 @@ Das Schlüsselverzeichnis liefert leitstand.one unter `/.well-known/http-message
 | `abruf.py`, `schutz.py` | A4 Abrufbarkeit, Schutzanbieter, Challenge | H4 |
 | `zugang.py` | Ablauf je Domain, TDM-Vorbehalt, Wiederholung | H1, H4 |
 | `merkmale_a.py` | A1–A5 je Domain, A5 Anteil ohne JavaScript | H1, H2, H4 |
-| `rahmen.py` | Auswahlrahmen aus dem VDMA-Mitgliederverzeichnis | alle |
+| `rahmen.py` | Auswahlrahmen aus den Verzeichnissen von VDMA und Swissmem | alle |
 | `ziehung.py` | Ziehung, Hash, Sichtung, Schichtanteile, Gewichte | alle |
 | `signatur.py` | Web Bot Auth für den explorativen Arm `roh_signiert` | H4 (explorativ) |
 
