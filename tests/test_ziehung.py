@@ -19,6 +19,8 @@ def test_normalisierung():
     assert n("beispiel.ch") == "beispiel.ch"
     assert n("www.müller-pumpen.de") == "müller-pumpen.de"
     assert n("") == "" and n("keine domain") == ""
+    assert n("http://www..beispiel.it") == ""            # ungültig, zählt als ohne Domain
+    assert n("https://www.grouperecomatic .ch") == ""
 
 
 def test_ziehung_dedupliziert_filtert_und_ist_reproduzierbar(tmp_path):
@@ -82,6 +84,14 @@ def test_rahmen_hash_ohne_startwert(tmp_path):
     sw = _csv(tmp_path / "swissmem.csv", ["firma", "website", "land"], [["S", "www.s.ch", "CH"], ["T", "t.ch", "CH"]])
     h = ziehung.rahmen_hash([vdma, sw])
     assert h["domains"] == 3 and h["domains_je_land"] == {"DE": 1, "CH": 2}
+    # Konzern mit Einträgen in beiden Ländern: Land offen, beim Sichten nach Impressum
+    beide = _csv(tmp_path / "beide.csv", ["firma", "website", "land"],
+                 [["K GmbH", "k.com", "Deutschland"], ["K AG", "www.k.com", "Schweiz"]])
+    assert ziehung.rahmen_hash([beide])["domains_je_land"] == {"DE+CH": 1}
+    liste = _csv(tmp_path / "s.csv", ["rang", "domain", "land", "geschaeftsmodell", "ausschluss"],
+                 [[1, "k.com", "DE+CH", "serie", ""]])
+    with pytest.raises(SystemExit, match="Impressum"):
+        ziehung.stand(liste)
     assert h["domains_in_mehreren_quellen"] == 1
     z = ziehung.ziehe([vdma, sw], 7, str(tmp_path / "z"))
     assert z["sha256_domainliste"] == h["sha256_domainliste"]

@@ -4,7 +4,7 @@ Alles, was die Präregistrierung (https://leitstand.one/studie) festlegt, steht
 hier an einer Stelle. Änderungen während einer Welle sind nicht zulässig.
 """
 
-FASSUNG = "1.1"
+FASSUNG = "1.2"
 
 # Deklarierter Agent. Das Produktkennzeichen für robots.txt ist PRODUKT.
 PRODUKT = "leitstand-studie"

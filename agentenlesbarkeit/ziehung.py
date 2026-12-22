@@ -42,8 +42,11 @@ def normalisiere_domain(wert: str) -> str:
     host = (urlsplit(wert).hostname or "").strip(".").lower()
     if host.startswith("www."):
         host = host[4:]
-    if not re.fullmatch(r"[a-z0-9.-]+\.[a-z0-9-]{2,}", host.encode("idna").decode("ascii")
-                        if host else ""):
+    try:
+        ascii_host = host.encode("idna").decode("ascii") if host else ""
+    except UnicodeError:                 # z. B. leeres Label wie in "www..beispiel.de"
+        return ""
+    if not re.fullmatch(r"[a-z0-9.-]+\.[a-z0-9-]{2,}", ascii_host):
         return ""
     return host
 
@@ -80,10 +83,15 @@ def lese_rahmen(dateien: list[str]) -> tuple[dict[str, dict], dict]:
                     continue
                 host = (urlsplit(zeile.get(sp_d, "") if "://" in zeile.get(sp_d, "")
                                  else "http://" + zeile.get(sp_d, "").strip()).hostname or d).strip(".").lower()
-                e = eintraege.setdefault(d, {"domain": d, "host": host, "quellen": set(), "land": land,
+                e = eintraege.setdefault(d, {"domain": d, "host": host, "quellen": set(), "laender": set(),
                                              "name": (zeile.get(sp_n) or "").strip() if sp_n else ""})
                 e["quellen"].add(quelle)
-                e["land"] = e["land"] or land
+                if land:
+                    e["laender"].add(land)
+    # Land der Domain: eindeutig aus den Verzeichnissen, sonst "DE+CH". Bei "DE+CH" gilt der Sitz des
+    # Websitebetreibers laut Impressum; er wird beim Sichten eingetragen (Fassung 1.2).
+    for e in eintraege.values():
+        e["land"] = "+".join(sorted(e["laender"], key=["DE", "CH"].index)) if e["laender"] else ""
     return eintraege, zaehler
 
 
@@ -166,6 +174,8 @@ def stand(sichtungsliste: str, ausgabe: str | None = None) -> dict:
             continue
         if gm not in SCHICHTEN:
             raise SystemExit(f"Rang {z['rang']}: Geschäftsmodell '{gm}' unbekannt ({', '.join(SCHICHTEN)})")
+        if land == "DE+CH":
+            raise SystemExit(f"Rang {z['rang']}: Einträge aus DE und CH; Sitz laut Impressum als DE oder CH eintragen")
         if land not in QUOTE_LAND:
             raise SystemExit(f"Rang {z['rang']}: Land '{land}' unbekannt ({', '.join(QUOTE_LAND)})")
         zelle = (gm, land)
