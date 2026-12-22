@@ -39,13 +39,20 @@ python -m agentenlesbarkeit rahmen-vdma --aus intern/rahmen_vdma.csv
 #    Treffern nach Kanton aufgeteilt, rund fünf Minuten. Liechtenstein (PLZ 9485-9498) = LI.
 python -m agentenlesbarkeit rahmen-swissmem --aus intern/rahmen_swissmem.csv
 
-# 1. Ziehung: Verzeichnisse vereinigen, deduplizieren, auf DE/CH beschränken, ordnen
+# 1. Ziehung (Fassung 1.2)
+# 1a. Vor der Ziehung: Zähler und SHA-256 der Domainliste, ohne Startwert (veröffentlichen)
 python -m agentenlesbarkeit ziehung --rahmen intern/rahmen_vdma.csv intern/rahmen_swissmem.csv \
-    --startwert <veröffentlichter Startwert> --aus intern/ziehung
-#    -> sichtungsliste.csv (intern) und ziehungsprotokoll.json (SHA-256 der Domainliste, veröffentlichen)
+    --aus intern/ziehung
+# 1b. Nach dem festgelegten Zeitpunkt: Startwert aus drand quicknet, von zwei Relays geprüft
+python -m agentenlesbarkeit startwert --zeit 2026-12-23T12:00:00+00:00 --aus intern/ziehung/startwert.json
+# 1c. Ordnen mit diesem Startwert
+python -m agentenlesbarkeit ziehung --rahmen intern/rahmen_vdma.csv intern/rahmen_swissmem.csv \
+    --startwert-datei intern/ziehung/startwert.json --aus intern/ziehung
+#    -> sichtungsliste.csv (intern) und ziehungsprotokoll.json (veröffentlichen)
 
 # 2. Sichtung von Hand in Rangfolge: Spalte geschaeftsmodell (serie, produkt, projekt) oder
-#    ausschluss (haendler, holding, nicht_erreichbar, auf_wunsch, ...); dann Stand und Stichprobe
+#    ausschluss (haendler, holding, branchenfremd, nicht_erreichbar, auf_wunsch, ...).
+#    Je Geschäftsmodell 70 Domains aus DE und 30 aus CH; Stand, Gewichte und Stichprobe:
 python -m agentenlesbarkeit sichtung --liste intern/ziehung/sichtungsliste.csv \
     --stichprobe intern/ziehung/stichprobe.csv
 
@@ -94,7 +101,8 @@ Das Schlüsselverzeichnis liefert leitstand.one unter `/.well-known/http-message
 | `zugang.py` | Ablauf je Domain, TDM-Vorbehalt, Wiederholung | H1, H4 |
 | `merkmale_a.py` | A1–A5 je Domain, A5 Anteil ohne JavaScript | H1, H2, H4 |
 | `rahmen.py` | Auswahlrahmen aus den Verzeichnissen von VDMA und Swissmem | alle |
-| `ziehung.py` | Ziehung, Hash, Sichtung, Schichtanteile, Gewichte | alle |
+| `ziehung.py` | Ziehung, Hash, Sichtung, Quoten je Geschäftsmodell und Land, Gewichte | alle |
+| `startwert.py` | Startwert aus drand quicknet, Prüfung über zwei Relays | alle |
 | `signatur.py` | Web Bot Auth für den explorativen Arm `roh_signiert` | H4 (explorativ) |
 
 Noch nicht enthalten: Seitenauswahl aus der Sitemap, Bereich B (Kenngrößen, PDF, Texterkennung, strukturierte Daten), der Codierbogen für Bereich C und die Auswertung (Wilson, Newcombe, Cluster-Bootstrap).

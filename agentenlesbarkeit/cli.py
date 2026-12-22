@@ -2,7 +2,8 @@
 
   rahmen-vdma   öffentliches VDMA-Mitgliederverzeichnis als Rahmen-CSV laden (intern)
   rahmen-swissmem  öffentliches Swissmem-Mitgliederverzeichnis als Rahmen-CSV laden (intern)
-  ziehung       Verzeichnisse vereinigen, ordnen, Ziehungsprotokoll mit Hash schreiben
+  ziehung       Verzeichnisse vereinigen; ohne Startwert nur Hash, mit Startwert ordnen
+  startwert     Startwert aus der festgelegten drand-Runde (quicknet) holen und prüfen
   sichtung      Stand der Sichtung, Schichtanteile, Stichprobenliste
   zugang        robots.txt und Startseite abrufen (Vollerhebung oder Stichprobe)
   wiederholung  Abweisungen nach 24 Stunden einmal wiederholen
@@ -20,7 +21,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import konfig, merkmale_a, rahmen, signatur, ziehung, zugang
+from . import konfig, merkmale_a, rahmen, signatur, startwert, ziehung, zugang
 from .abruf import Abrufer, Renderer
 from .drossel import Drossel
 from .speicher import Speicher
@@ -86,8 +87,16 @@ def main(argv: list[str] | None = None) -> int:
 
     z = u.add_parser("ziehung", help="Verzeichnisse vereinigen und ordnen")
     z.add_argument("--rahmen", nargs="+", required=True, help="CSV-Dateien der Verzeichnisse")
-    z.add_argument("--startwert", type=int, required=True, help="veröffentlichter Startwert")
+    zs = z.add_mutually_exclusive_group()
+    zs.add_argument("--startwert", type=int, help="Startwert als ganze Zahl")
+    zs.add_argument("--startwert-datei", help="JSON aus dem Befehl startwert")
     z.add_argument("--aus", required=True, help="Ausgabeverzeichnis (intern, nicht veröffentlichen)")
+
+    sw = u.add_parser("startwert", help="Startwert aus drand quicknet holen")
+    swz = sw.add_mutually_exclusive_group(required=True)
+    swz.add_argument("--zeit", help="festgelegter Zeitpunkt mit Zeitzone, z. B. 2026-12-23T12:00:00+00:00")
+    swz.add_argument("--runde", type=int, help="festgelegte Runde")
+    sw.add_argument("--aus", help="JSON-Datei für Startwert und Nachweis")
 
     s = u.add_parser("sichtung", help="Stand der Sichtung")
     s.add_argument("--liste", required=True, help="ausgefüllte sichtungsliste.csv")
@@ -131,8 +140,30 @@ def main(argv: list[str] | None = None) -> int:
               f"{konfig.ABSTAND_S:.0f} s (rund fünf Minuten) ...", file=sys.stderr)
         print(json.dumps(rahmen.lade_swissmem(args.aus), ensure_ascii=False, indent=2))
     elif args.befehl == "ziehung":
-        prot = ziehung.ziehe(args.rahmen, args.startwert, args.aus)
+        wert = args.startwert
+        if args.startwert_datei:
+            wert = int(json.loads(Path(args.startwert_datei).read_text(encoding="utf-8"))["startwert"])
+        if wert is None:
+            prot = ziehung.rahmen_hash(args.rahmen)
+            Path(args.aus).mkdir(parents=True, exist_ok=True)
+            (Path(args.aus) / "rahmenprotokoll.json").write_text(
+                json.dumps(prot, ensure_ascii=False, indent=2), encoding="utf-8")
+        else:
+            prot = ziehung.ziehe(args.rahmen, wert, args.aus)
         print(json.dumps(prot, ensure_ascii=False, indent=2))
+    elif args.befehl == "startwert":
+        from datetime import datetime, timezone
+        runde = args.runde or startwert.runde_zu(datetime.fromisoformat(args.zeit))
+        faellig = startwert.zeit_der_runde(runde)
+        if faellig > datetime.now(timezone.utc):
+            print(json.dumps({"runde": runde, "faellig_utc": faellig.isoformat(), "status": "noch nicht fällig"},
+                             ensure_ascii=False, indent=2))
+            return 0
+        erg = startwert.hole(runde)
+        if args.aus:
+            Path(args.aus).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.aus).write_text(json.dumps(erg, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps(erg, ensure_ascii=False, indent=2))
     elif args.befehl == "sichtung":
         print(json.dumps(ziehung.stand(args.liste, args.stichprobe), ensure_ascii=False, indent=2))
     elif args.befehl == "zugang":
