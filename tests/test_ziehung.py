@@ -95,3 +95,12 @@ def test_rahmen_hash_ohne_startwert(tmp_path):
     assert h["domains_in_mehreren_quellen"] == 1
     z = ziehung.ziehe([vdma, sw], 7, str(tmp_path / "z"))
     assert z["sha256_domainliste"] == h["sha256_domainliste"]
+
+
+def test_sichtung_liest_excel_csv(tmp_path):
+    """Excel (deutsch) speichert CSV UTF-8 mit BOM und Semikolon."""
+    p = tmp_path / "s.csv"
+    p.write_text("\ufeffrang;domain;land;geschaeftsmodell;ausschluss\n1;a.de;DE;serie;\n2;b.ch;CH;;branchenfremd\n",
+                 encoding="utf-8")
+    erg = ziehung.stand(str(p))
+    assert erg["gesichtet_geeignet"]["serie/DE"] == 1 and erg["ausgeschlossen"] == {"branchenfremd": 1}
