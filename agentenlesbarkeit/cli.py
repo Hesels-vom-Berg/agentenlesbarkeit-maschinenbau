@@ -2,6 +2,7 @@
 
   rahmen-vdma   öffentliches VDMA-Mitgliederverzeichnis als Rahmen-CSV laden (intern)
   rahmen-swissmem  öffentliches Swissmem-Mitgliederverzeichnis als Rahmen-CSV laden (intern)
+  arbeitsblatt  Sichtungsliste als Excel mit klickbaren Domains und Auswahllisten
   ziehung       Verzeichnisse vereinigen; ohne Startwert nur Hash, mit Startwert ordnen
   startwert     Startwert aus der festgelegten drand-Runde (quicknet) holen und prüfen
   sichtung      Stand der Sichtung, Schichtanteile, Stichprobenliste
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import konfig, merkmale_a, rahmen, signatur, startwert, ziehung, zugang
+from . import arbeitsblatt, konfig, merkmale_a, rahmen, signatur, startwert, ziehung, zugang
 from .abruf import Abrufer, Renderer
 from .drossel import Drossel
 from .speicher import Speicher
@@ -98,8 +99,13 @@ def main(argv: list[str] | None = None) -> int:
     swz.add_argument("--runde", type=int, help="festgelegte Runde")
     sw.add_argument("--aus", help="JSON-Datei für Startwert und Nachweis")
 
+    ab = u.add_parser("arbeitsblatt", help="Sichtungsliste als Excel-Arbeitsblatt mit klickbaren Domains")
+    ab.add_argument("--liste", required=True, help="sichtungsliste.csv aus der Ziehung")
+    ab.add_argument("--aus", required=True, help="Excel-Datei, z. B. intern/ziehung/sichtung.xlsx")
+    ab.add_argument("--bis-rang", type=int, help="nur bis zu diesem Rang (z. B. 50 für die Doppelsichtung)")
+
     s = u.add_parser("sichtung", help="Stand der Sichtung")
-    s.add_argument("--liste", required=True, help="ausgefüllte sichtungsliste.csv")
+    s.add_argument("--liste", required=True, help="ausgefüllte Sichtungsliste (.xlsx oder .csv)")
     s.add_argument("--stichprobe", help="Ausgabe der Stichprobenliste, sobald alle Schichten voll sind")
 
     for name, hilfe in (("zugang", "robots.txt und Startseite abrufen"),
@@ -164,6 +170,9 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.aus).parent.mkdir(parents=True, exist_ok=True)
             Path(args.aus).write_text(json.dumps(erg, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(erg, ensure_ascii=False, indent=2))
+    elif args.befehl == "arbeitsblatt":
+        n = arbeitsblatt.schreibe(args.liste, args.aus, args.bis_rang)
+        print(f"{n} Zeilen nach {args.aus}")
     elif args.befehl == "sichtung":
         print(json.dumps(ziehung.stand(args.liste, args.stichprobe), ensure_ascii=False, indent=2))
     elif args.befehl == "zugang":

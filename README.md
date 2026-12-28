@@ -52,7 +52,10 @@ python -m agentenlesbarkeit ziehung --rahmen intern/rahmen_vdma.csv intern/rahme
 
 # 2. Sichtung von Hand in Rangfolge: Spalte geschaeftsmodell (serie, produkt, projekt) oder
 #    ausschluss (haendler, holding, branchenfremd, nicht_erreichbar, auf_wunsch, ...).
-#    Je Geschäftsmodell 70 Domains aus DE und 30 aus CH; Stand, Gewichte und Stichprobe:
+#    Je Geschäftsmodell 70 Domains aus DE und 30 aus CH. Arbeitsblatt mit klickbaren Domains
+#    und Auswahllisten (sichtung liest .xlsx und .csv):
+python -m agentenlesbarkeit arbeitsblatt --liste intern/ziehung/sichtungsliste.csv --aus intern/ziehung/sichtung.xlsx
+#    Stand, Gewichte und Stichprobe:
 python -m agentenlesbarkeit sichtung --liste intern/ziehung/sichtungsliste.csv \
     --stichprobe intern/ziehung/stichprobe.csv
 
@@ -102,6 +105,7 @@ Das Schlüsselverzeichnis liefert leitstand.one unter `/.well-known/http-message
 | `merkmale_a.py` | A1–A5 je Domain, A5 Anteil ohne JavaScript | H1, H2, H4 |
 | `rahmen.py` | Auswahlrahmen aus den Verzeichnissen von VDMA und Swissmem | alle |
 | `ziehung.py` | Ziehung, Hash, Sichtung, Quoten je Geschäftsmodell und Land, Gewichte | alle |
+| `arbeitsblatt.py` | Sichtungsliste als Excel mit Links, Auswahllisten und Prüfspalte | alle |
 | `startwert.py` | Startwert aus drand quicknet, Prüfung über zwei Relays | alle |
 | `signatur.py` | Web Bot Auth für den explorativen Arm `roh_signiert` | H4 (explorativ) |
 

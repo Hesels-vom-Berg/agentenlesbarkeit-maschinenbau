@@ -154,8 +154,16 @@ def ziehe(dateien: list[str], startwert: int, ausgabe: str) -> dict:
 
 
 def stand(sichtungsliste: str, ausgabe: str | None = None) -> dict:
-    with open(sichtungsliste, encoding="utf-8", newline="") as f:
-        zeilen = sorted(csv.DictReader(f), key=lambda z: int(z["rang"]))
+    if str(sichtungsliste).lower().endswith(".xlsx"):          # Arbeitsblatt aus arbeitsblatt.py
+        from .arbeitsblatt import lies
+        zeilen = sorted(lies(sichtungsliste), key=lambda z: int(z["rang"]))
+    else:
+        # Auch aus Excel gespeichert: mit BOM (CSV UTF-8) und mit Semikolon als Trennzeichen
+        with open(sichtungsliste, encoding="utf-8-sig", newline="") as f:
+            kopf = f.readline()
+            f.seek(0)
+            trenner = ";" if kopf.count(";") > kopf.count(",") else ","
+            zeilen = sorted(csv.DictReader(f, delimiter=trenner), key=lambda z: int(z["rang"]))
     zellen = [(s, l) for s in SCHICHTEN for l in QUOTE_LAND]
     plaetze: dict[tuple, list[dict]] = {c: [] for c in zellen}
     gesichtet = {c: 0 for c in zellen}
